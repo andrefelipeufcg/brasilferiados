@@ -239,14 +239,10 @@
             return;
         }
 
-        if (provider === 'importador_gov_federal' && !pareceOficial(formConfig.elements['gov_federal_text'].value)) {
+        // Sem o Bootstrap não há como mostrar o aviso: salva direto em vez de travar o formulário.
+        if (provider === 'importador_gov_federal' && window.bootstrap && !pareceOficial(formConfig.elements['gov_federal_text'].value)) {
             e.preventDefault();
-            var modalEl = document.getElementById('modalPortariaNaoReconhecida');
-            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
-                bootstrap.Modal.getOrCreateInstance(modalEl).show();
-            } else {
-                $(modalEl).modal('show');
-            }
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalPortariaNaoReconhecida')).show();
         }
     });
 })();
