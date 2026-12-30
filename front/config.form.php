@@ -153,7 +153,8 @@ if (isset($_POST['sync_now'])) {
     $configCheck->getFromDB(1);
     $isAct = (int)($configCheck->fields['is_active'] ?? 0);
 
-    if (!$isAct) {
+    // Com a sincronização automática ativa, a seleção também vale para o ano que está na tela
+    if (!$isAct || $year === $loadedYear) {
         if ($year !== $loadedYear) {
             Session::addMessageAfterRedirect(
                 sprintf(__("Você precisa 'Carregar Feriados' do ano %d no grid acima antes de sincronizar.", 'brasilferiados'), $year),
@@ -167,10 +168,11 @@ if (isset($_POST['sync_now'])) {
         $nacionais = [];
         if (is_array($nationalHolidays)) {
             foreach ($nationalHolidays as $nh) {
-                if (isset($nh['date'], $nh['name']) && (int)($nh['selected'] ?? 1) === 1) {
+                if (isset($nh['date'], $nh['name'])) {
                     $item = [
-                        'date' => $nh['date'],
-                        'name' => $nh['name']
+                        'date'     => $nh['date'],
+                        'name'     => $nh['name'],
+                        'selected' => (int)($nh['selected'] ?? 1)
                     ];
                     if (isset($nh['is_perpetual'])) {
                         $item['is_perpetual'] = (int)$nh['is_perpetual'];

@@ -91,7 +91,16 @@ Permite importar sob demanda de forma **completamente independente** da automaç
 - Cada feriado (nacional e local) conta com um **checkbox de seleção individual**.
 - O cabeçalho de cada tabela possui um **checkbox geral para selecionar ou desmarcar todos** com um único clique.
 - **Todos os feriados vêm marcados por padrão**.
-- **Apenas os feriados selecionados são sincronizados** no calendário de destino. Isso permite que gestores de diferentes campi, setores ou unidades selecionem apenas os feriados aplicáveis à sua localidade.
+- **Os feriados marcados entram no calendário de destino e os desmarcados saem dele.** Isso permite que gestores de diferentes campi, setores ou unidades mantenham apenas os feriados aplicáveis à sua localidade.
+- Um feriado recorrente desmarcado sai de **todos os anos** daquele calendário. Nada muda nos outros calendários.
+- Se outro feriado marcado cair na mesma data, o dia continua no calendário.
+
+#### Um calendário para todos os anos
+O mesmo calendário pode receber os feriados de cada ano: carregue o novo ano, escolha o calendário e sincronize. As datas dos anos anteriores são mantidas.
+
+Isso só vale para a **Sincronização Manual**. A Sincronização Automática continua criando um calendário para cada ano ("Calendário 2027", por exemplo); para manter um calendário único, deixe-a desativada.
+
+Passo a passo com imagens: [Sincronização manual com um calendário geral e um do campus](docs/sincronizacao-manual.md).
 
 #### 🔄 Datas Alteradas por Portaria
 Quando são detectadas alterações via portaria do governo federal, é exibida uma tabela informativa listando as datas originais a serem removidas e as novas datas substitutas. Durante a sincronização manual, os feriados antigos são automaticamente excluídos da base e dos calendários do GLPI.
@@ -102,11 +111,11 @@ Grid interativo para gerenciar feriados municipais, estaduais ou regimentais.
 |---|---|
 | **Grid** | Exibe feriados locais cadastrados com Data, Nome, Recorrência e checkboxes de seleção. |
 | **Adicionar/Editar** | Permite incluir um novo feriado escolhendo Dia, Mês, Nome e recorrência. Feriados Não Recorrentes são ignorados pela Sincronização Automática. |
-| **Excluir** | Remove o cadastro do feriado local. |
+| **Excluir** | Remove o cadastro do feriado local. Para tirá-lo também do calendário, desmarque-o e sincronize antes de excluir (ou de mudar a data). |
 
 #### Calendário Principal de Atendimento e Sincronização
 - **Calendário Principal**: Dropdown para selecionar qual calendário do GLPI receberá os feriados.
-- **Botão Sincronizar Agora**: Grava imediatamente os feriados selecionados no calendário e remove as datas alteradas.
+- **Botão Sincronizar Agora**: Grava imediatamente os feriados marcados no calendário, retira os desmarcados e remove as datas alteradas.
 
 ---
 
@@ -155,8 +164,22 @@ brasilferiados/
 │       ├── tab_automatic.html.twig # Aba de sincronização automática
 │       ├── tab_manual.html.twig    # Aba de sincronização manual com checkboxes
 │       └── tab_provider.html.twig  # Aba de seleção e configuração de provedores
+├── tests/                          # Autotestes (não vão no ZIP da release)
+│   ├── gov_federal_importer.php    # Leitura das portarias
+│   ├── provedores_api.php          # Brasil API e FeriadosAPI
+│   └── sync_desmarcados.php        # Feriados desmarcados na sincronização manual
 └── README.md                       # Documentação
 ```
+
+### Autotestes
+
+Rodam sem GLPI e sem internet:
+
+```bash
+for t in tests/*.php; do php "$t"; done
+```
+
+Para conferir se os serviços continuam no ar e no mesmo formato, use `php tests/provedores_api.php --online`. A FeriadosAPI só é consultada com um token na variável de ambiente `FERIADOSAPI_TOKEN`.
 
 ---
 

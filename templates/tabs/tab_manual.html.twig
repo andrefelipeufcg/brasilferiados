@@ -185,7 +185,8 @@
                 <td style='width: 40%; vertical-align: top; padding-top: 15px;'>{{ __('Calendário Principal de Atendimento', 'brasilferiados') }} <span style='color:red;'>*</span></td>
                 <td class='bf-calendar-select'>
                     {{ calendarDropdown|raw }}
-                    <br><small class='text-muted'>{{ __('Os feriados serão vinculados a este calendário durante a Sincronização Manual.', 'brasilferiados') }}</small>
+                    <br><small class='text-muted'>{{ __('Os feriados marcados entram neste calendário e os desmarcados saem dele. Um feriado recorrente desmarcado sai de todos os anos.', 'brasilferiados') }}</small>
+                    <br><small class='text-muted'>{{ __('Antes de excluir ou mudar a data de um feriado local, desmarque-o e sincronize.', 'brasilferiados') }}</small>
                 </td>
             </tr>
         </table>
@@ -320,9 +321,7 @@ window.atualizarSelecaoNacional = function(idx, selecionado) {
 window.removerFeriadoNacional = function(idx) {
     var row = document.getElementById('row_nat_' + idx);
     if (row) { row.remove(); }
-    
-    var hiddenDiv = document.getElementById('hidden_nat_' + idx);
-    if (hiddenDiv) { hiddenDiv.remove(); }
+    atualizarSelecaoNacional(idx, false);
 };
 
 window.excluirFeriadoLocal = function(id, nome) {
@@ -363,7 +362,12 @@ window.validarSincronizacao = function() {
     }
     document.getElementById('hidden_manual_cal').value = currentCalId;
     
-    if (confirm({{ __('Prosseguir com a Sincronização Manual?', 'brasilferiados')|json_encode|raw }})) {
+    var mensagem = {{ __('Prosseguir com a Sincronização Manual?', 'brasilferiados')|json_encode|raw }};
+    var desmarcados = document.querySelectorAll("#national_holidays_container input[name$='[selected]'][value='0']");
+    if (desmarcados.length > 0 && parseInt(syncYearInput) === loadedYear) {
+        mensagem = {{ __('Os feriados desmarcados ou excluídos da lista sairão deste calendário, se estiverem nele. Os recorrentes saem de todos os anos.', 'brasilferiados')|json_encode|raw }} + '\n\n' + mensagem;
+    }
+    if (confirm(mensagem)) {
         var hiddenSubmit = document.createElement('input');
         hiddenSubmit.type = 'hidden';
         hiddenSubmit.name = 'sync_now';
