@@ -100,6 +100,8 @@ O mesmo calendário pode receber os feriados de cada ano: carregue o novo ano, e
 
 Isso só vale para a **Sincronização Manual**. A Sincronização Automática continua criando um calendário para cada ano ("Calendário 2027", por exemplo); para manter um calendário único, deixe-a desativada.
 
+Passo a passo com imagens: [Sincronização manual com um calendário geral e um do campus](docs/sincronizacao-manual.md).
+
 #### 🔄 Datas Alteradas por Portaria
 Quando são detectadas alterações via portaria do governo federal, é exibida uma tabela informativa listando as datas originais a serem removidas e as novas datas substitutas. Durante a sincronização manual, os feriados antigos são automaticamente excluídos da base e dos calendários do GLPI.
 
