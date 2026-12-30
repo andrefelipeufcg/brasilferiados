@@ -85,6 +85,29 @@
     </div>
 </form>
 
+<!-- Modal: texto colado não parece uma portaria oficial -->
+<div class="modal fade" id="modalPortariaNaoReconhecida" tabindex="-1" aria-labelledby="modalPortariaNaoReconhecidaLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="modalPortariaNaoReconhecidaLabel">{{ __("Portaria não reconhecida", "brasilferiados") }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ __("Fechar", "brasilferiados") }}"></button>
+      </div>
+      <div class="modal-body">
+        {{ __("O texto que foi colado não corresponde ao de uma portaria oficial. Deseja salvá-lo mesmo assim?", "brasilferiados") }}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn bf-btn bf-btn-warning" onclick="document.getElementById('form_config_provider').submit()">{{ __("Sim", "brasilferiados") }}</button>
+        <button type="button" class="btn bf-btn bf-btn-secondary" data-bs-dismiss="modal">{{ __("Não", "brasilferiados") }}</button>
+        {# Busca do ministério que publica a portaria: traz a notícia de cada ano e das alterações, da mais recente para a mais antiga, com link para a íntegra no DOU. #}
+        <a class="btn bf-btn bf-btn-primary" target="_blank" rel="noopener" href="https://www.gov.br/gestao/pt-br/search?SearchableText=calend%C3%A1rio%20oficial%20de%20feriados%20nacionais%20e%20pontos%20facultativos">
+          <i class='fas fa-external-link-alt' style='margin-right: 5px;'></i>{{ __("Procurar portaria oficial", "brasilferiados") }}
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
 (function() {
     var providerSelect = document.getElementById('api_provider_select');
@@ -181,6 +204,16 @@
     var formConfig = document.getElementById('form_config_provider');
     if (!formConfig) return;
 
+    // Trechos presentes em todas as portarias de feriados desde 2019, originais e de alteração.
+    function pareceOficial(texto) {
+        return [
+            /portaria\s+(\S+\s+)?n[º°o]\s*[\d.]+\s*,\s*de\s+\d{1,2}[º°o]?\s+de\s+\S+\s+de\s+\d{4}/i,
+            /feriados\s+nacionais\s+e\s+estabelec(e|idos)\s+os\s+dias\s+de\s+ponto\s+facultativo\s+no\s+ano\s+de\s+\d{4}/i,
+            /art\.\s*1[º°o]/i,
+            /\d{1,2}[º°o]?\s+de\s+[a-zç]+[^;]*\((feriado\s+nacional|ponto\s+facultativo)/i
+        ].every(function(padrao) { return padrao.test(texto); });
+    }
+
     formConfig.addEventListener('submit', function(e) {
         var providerSelect = document.getElementById('api_provider_select');
         if (!providerSelect) return;
@@ -203,6 +236,17 @@
         if (!isValid) {
             e.preventDefault();
             alert({{ __("Por favor, preencha todos os campos obrigatórios (*) do provedor selecionado.", "brasilferiados")|json_encode|raw }});
+            return;
+        }
+
+        if (provider === 'importador_gov_federal' && !pareceOficial(formConfig.elements['gov_federal_text'].value)) {
+            e.preventDefault();
+            var modalEl = document.getElementById('modalPortariaNaoReconhecida');
+            if (typeof bootstrap !== 'undefined' && bootstrap.Modal) {
+                bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            } else {
+                $(modalEl).modal('show');
+            }
         }
     });
 })();
