@@ -308,16 +308,18 @@ class Sync extends CommonDBTM {
             foreach ($feriadosRemover as $rem) {
                 $dataRemover = $rem['date'] ?? '';
                 if (!empty($dataRemover)) {
-                    self::removerFeriado($dataRemover, $calendarsId, $resultado);
+                    self::removerFeriado($dataRemover, $resultado);
                 }
             }
         }
+
+        self::desvincularDesmarcados($year, $feriadosNacionais, $feriadosLocaisSelecionados ?? [], $calendarsId, $resultado);
 
         foreach ($feriadosNacionais as $f) {
             $data = $f['date'] ?? '';
             $nome = $f['name'] ?? '';
 
-            if (empty($data) || empty($nome)) {
+            if (empty($data) || empty($nome) || (int)($f['selected'] ?? 1) !== 1) {
                 continue;
             }
 
@@ -441,7 +443,6 @@ class Sync extends CommonDBTM {
 
     private static function removerFeriado(
         string $data,
-        int    $calendarsId,
         array  &$resultado
     ): void {
         global $DB;
@@ -460,20 +461,53 @@ class Sync extends CommonDBTM {
         }
 
         foreach ($existente as $row) {
-            $feriadoId = (int)$row['id'];
-
-            // Desvincular do calendário
-            if ($calendarsId > 0) {
-                $DB->delete('glpi_calendars_holidays', [
-                    'calendars_id' => $calendarsId,
-                    'holidays_id'  => $feriadoId,
-                ]);
-            }
-
-            // Remover o feriado
+            // O GLPI remove junto os vínculos com os calendários e atualiza o cache deles
             $feriado = new Holiday();
-            $feriado->delete(['id' => $feriadoId], true);
+            $feriado->delete(['id' => (int)$row['id']], true);
             $resultado['removidos']++;
+        }
+    }
+
+    /**
+     * Tira do calendário os dias desmarcados na tela; um recorrente sai de todos os anos.
+     * O feriado continua existindo para os outros calendários.
+     */
+    private static function desvincularDesmarcados(int $year, array $nacionais, array $locaisSelecionados, int $calendarsId, array &$resultado): void {
+        $marcadas = $desmarcadas = [];
+        foreach ($nacionais as $f) {
+            if ((int)($f['selected'] ?? 1) === 1) {
+                $marcadas[] = $f['date'] ?? '';
+            } else {
+                $desmarcadas[] = $f['date'] ?? '';
+            }
+        }
+        foreach (Local::listarTodos() as $fl) {
+            if (!isset($locaisSelecionados[$fl['id']]['selected'])) {
+                continue; // não estava na tela
+            }
+            $data = sprintf('%04d-%02d-%02d', $year, $fl['mes'], $fl['dia']);
+            if ((int)$locaisSelecionados[$fl['id']]['selected'] === 1) {
+                $marcadas[] = $data;
+            } else {
+                $desmarcadas[] = $data;
+            }
+        }
+
+        $vinculo = new Calendar_Holiday();
+        // Só datas completas: um valor vazio ou com "%" casaria com todos os recorrentes no LIKE
+        foreach (preg_grep('/^\d{4}-\d{2}-\d{2}$/', array_diff($desmarcadas, $marcadas)) as $data) {
+            $mesDia   = ['LIKE', '%' . substr($data, 4)];
+            $feriados = (new Holiday())->find(['OR' => [
+                ['begin_date' => $data, 'end_date' => $data],
+                ['begin_date' => $mesDia, 'end_date' => $mesDia, 'is_perpetual' => 1],
+            ]]);
+            if ($feriados === []) {
+                continue;
+            }
+            foreach ($vinculo->find(['calendars_id' => $calendarsId, 'holidays_id' => array_keys($feriados)]) as $v) {
+                $vinculo->delete(['id' => $v['id']], true);
+                $resultado['removidos']++;
+            }
         }
     }
 
