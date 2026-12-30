@@ -98,6 +98,8 @@ Permite importar sob demanda de forma **completamente independente** da automaç
 #### Um calendário para todos os anos
 O mesmo calendário pode receber os feriados de cada ano: carregue o novo ano, escolha o calendário e sincronize. As datas dos anos anteriores são mantidas.
 
+Isso só vale para a **Sincronização Manual**. A Sincronização Automática continua criando um calendário para cada ano ("Calendário 2027", por exemplo); para manter um calendário único, deixe-a desativada.
+
 #### 🔄 Datas Alteradas por Portaria
 Quando são detectadas alterações via portaria do governo federal, é exibida uma tabela informativa listando as datas originais a serem removidas e as novas datas substitutas. Durante a sincronização manual, os feriados antigos são automaticamente excluídos da base e dos calendários do GLPI.
 
