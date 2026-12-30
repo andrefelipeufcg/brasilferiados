@@ -50,19 +50,7 @@
                     {% set partes = dataOrig|split('-') %}
                     {% set dataFormatada = (partes|length == 3) ? (partes[2] ~ '/' ~ partes[1]) : dataOrig %}
                     
-                    {% set isPerpetual = f.is_perpetual ?? null %}
-                    {% if isPerpetual is null %}
-                        {% set feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Páscoa', 'Corpus Christi'] %}
-                        {% set isPerpetual = true %}
-                        {% for movel in feriadosMoveis %}
-                            {% if movel|lower in f.name|lower %}
-                                {% set isPerpetual = false %}
-                            {% endif %}
-                        {% endfor %}
-                    {% endif %}
-                    
-                    {% set textoRecorrente = isPerpetual ? __('Sim', 'brasilferiados') : __('Não', 'brasilferiados') %}
-                    {% set isPerpetualInt = isPerpetual ? 1 : 0 %}
+                    {% set textoRecorrente = f.is_perpetual ? __('Sim', 'brasilferiados') : __('Não', 'brasilferiados') %}
                     
                     <tr class='tab_bg_1' id='row_nat_{{ idx }}'>
                         <td class='center'><input type='checkbox' class='holiday-selection national-holiday' data-index='{{ idx }}' checked onchange='atualizarSelecaoNacional({{ idx }}, this.checked)'></td>
@@ -70,7 +58,7 @@
                         <td class='left bf-col-name' id='name_nat_{{ idx }}' style='text-align: left;'>{{ f.name }}</td>
                         <td class='center bf-col-recurring' id='rec_nat_{{ idx }}'>{{ textoRecorrente }}</td>
                         <td class='center bf-col-actions' style='white-space: nowrap;'>
-                            <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" style="margin-right: 5px;" onclick="abrirModalFeriadoNacional({{ idx }}, '{{ dataFormatada }}', {{ f.name|json_encode|escape('html_attr') }}, {{ isPerpetualInt }})">
+                            <button type="button" class="btn btn-sm btn-outline-primary" title="Editar" style="margin-right: 5px;" onclick="abrirModalFeriadoNacional({{ idx }}, '{{ dataFormatada }}', {{ f.name|json_encode|escape('html_attr') }}, {{ f.is_perpetual }})">
                                 <i class='fas fa-edit'></i>
                             </button>
                             <button type="button" class="btn btn-sm btn-outline-danger" title="Excluir" onclick="removerFeriadoNacional({{ idx }})">
@@ -169,20 +157,11 @@
     <div id='national_holidays_container' style='display: none;'>
         {% if isLoaded and apiHolidays is not empty %}
             {% for idx, f in apiHolidays %}
-                {% set isP = f.is_perpetual ?? 1 %}
-                {% if f.is_perpetual is null %}
-                    {% set feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Páscoa', 'Corpus Christi'] %}
-                    {% for movel in feriadosMoveis %}
-                        {% if movel|lower in f.name|lower %}
-                            {% set isP = 0 %}
-                        {% endif %}
-                    {% endfor %}
-                {% endif %}
                 <div id='hidden_nat_{{ idx }}'>
                     <input type='hidden' id='selected_nat_{{ idx }}' name='national_holidays[{{ idx }}][selected]' value='1'>
                     <input type='hidden' name='national_holidays[{{ idx }}][date]' value='{{ f.date }}'>
                     <input type='hidden' id='hidden_name_nat_{{ idx }}' name='national_holidays[{{ idx }}][name]' value='{{ f.name }}'>
-                    <input type='hidden' id='hidden_rec_nat_{{ idx }}' name='national_holidays[{{ idx }}][is_perpetual]' value='{{ isP }}'>
+                    <input type='hidden' id='hidden_rec_nat_{{ idx }}' name='national_holidays[{{ idx }}][is_perpetual]' value='{{ f.is_perpetual }}'>
                 </div>
             {% endfor %}
         {% endif %}

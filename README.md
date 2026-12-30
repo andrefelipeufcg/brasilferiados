@@ -66,6 +66,8 @@ O campo de texto do **Importador Governo Federal** suporta colar a portaria orig
 - **Detecção automática**: Identifica o padrão de remanejamento de datas (ex.: *"28 de outubro, Dia do Servidor Público federal, a ser comemorado no dia 30 de outubro"*).
 - **Substituição e limpeza**: Identifica a data anterior substituída e agenda sua remoção, inserindo a nova data comemorativa na lista.
 - **Visibilidade**: Apresenta na tela de sincronização manual as datas alteradas que serão removidas do GLPI ao sincronizar.
+- **Somente o Art. 1º**: Apenas as datas listadas no Art. 1º de cada portaria são importadas; cabeçalho e demais artigos são ignorados.
+- **Aviso antes de salvar**: Se o texto colado não parecer uma portaria oficial, o plugin pergunta se deseja salvá-lo mesmo assim e oferece um link para a busca do Ministério (gov.br), que lista as portarias de cada ano.
 
 ---
 

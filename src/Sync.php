@@ -145,8 +145,8 @@ class Sync extends CommonDBTM {
 
         if (isset($_REQUEST['load_national'])) {
             $loadedYear = (int)($_REQUEST['load_year'] ?? $anoAtual);
-            if ($apiProvider === 'importador_gov_federal' && preg_match('/no ano de\s*(\d{4})/i', $govFederalText, $matches)) {
-                $loadedYear = (int)$matches[1];
+            if ($apiProvider === 'importador_gov_federal') {
+                $loadedYear = GovFederalImporter::detectarAno($govFederalText) ?? $loadedYear;
             }
             $apiResult = self::fetchFromProvider($loadedYear, $item->fields);
             $apiHolidays = $apiResult['feriados'] ?? [];
@@ -220,6 +220,9 @@ class Sync extends CommonDBTM {
         ];
     }
 
+    // A data muda todo ano: não são recorrentes. Usado quando o provedor não informa a recorrência.
+    private const FERIADOS_MOVEIS = '/Carnaval|Sexta-feira Santa|Paixão de Cristo|Páscoa|Corpus Christi/iu';
+
     private static array $providers = [
         'brasilapi'              => BrasilApi::class,
         'feriadosapi'            => FeriadosApi::class,
@@ -253,7 +256,13 @@ class Sync extends CommonDBTM {
         $providerName = $configOverride['api_provider'] ?? 'brasilapi';
         $provider = self::getProvider($providerName);
 
-        return $provider->fetchHolidays($year, $configOverride);
+        $resultado = $provider->fetchHolidays($year, $configOverride);
+        foreach ($resultado['feriados'] as &$f) {
+            $f['is_perpetual'] ??= preg_match(self::FERIADOS_MOVEIS, $f['name']) ? 0 : 1;
+        }
+        unset($f);
+
+        return $resultado;
     }
 
     public static function fetchFromApi(int $year): array {
@@ -312,20 +321,7 @@ class Sync extends CommonDBTM {
                 continue;
             }
 
-            $isPerpetual = 1;
-            if (isset($f['is_perpetual'])) {
-                $isPerpetual = (int)$f['is_perpetual'];
-            } else {
-                $feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Páscoa', 'Corpus Christi'];
-                foreach ($feriadosMoveis as $movel) {
-                    if (stripos($nome, $movel) !== false) {
-                        $isPerpetual = 0;
-                        break;
-                    }
-                }
-            }
-
-            self::inserirFeriado($data, $nome, $calendarsId, $resultado, $isPerpetual);
+            self::inserirFeriado($data, $nome, $calendarsId, $resultado, (int)($f['is_perpetual'] ?? 1));
         }
 
         self::sincronizarFeriadosLocais($year, $calendarsId, $resultado, $isAuto, $feriadosLocaisSelecionados);

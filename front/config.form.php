@@ -127,8 +127,8 @@ if (isset($_POST['update_config'])) {
         INFO
     );
 
-    Session::setActiveTab(Sync::class, Sync::class . '$1');
-    Html::redirect($form_url . '?tab=provider');
+    // Abre a Sincronização Manual já com os feriados do provedor recém-salvo
+    Html::redirect($form_url . '?load_national=1');
 }
 
 // -----------------------------------------------------------------------

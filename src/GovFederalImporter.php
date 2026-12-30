@@ -15,118 +15,82 @@ class GovFederalImporter implements ApiProvider {
 
     public function fetchHolidays(int $year, array $config): array {
         $resultado = ['feriados' => [], 'remover' => [], 'erros' => []];
-        $texto = $config['gov_federal_text'] ?? '';
+        // Texto copiado de PDF vem com quebras de linha no meio das frases.
+        $texto = preg_replace('/\s+/u', ' ', $config['gov_federal_text'] ?? '');
 
         if (empty($texto)) {
             $resultado['erros'][] = __('Texto da portaria do Governo Federal não informado.', 'brasilferiados');
             return $resultado;
         }
 
-        if (preg_match('/no ano de\s*(\d{4})/i', $texto, $matches)) {
-            $anoTexto = (int)$matches[1];
+        // Só o Art. 1º lista feriados; cada portaria de alteração colada junto traz o seu próprio Art. 1º.
+        if (preg_match_all('/Art\.\s*1[º°o].*?(?=Art\.\s*2[º°o]|$)/su', $texto, $artigos)) {
+            // Alterações são aplicadas por último, mesmo se coladas acima da original.
+            usort($artigos[0], fn($x, $y) => preg_match('/passa a vigorar/iu', $x) <=> preg_match('/passa a vigorar/iu', $y));
+            $texto = implode(';', $artigos[0]);
         }
 
-        $pattern = '/(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:[\s,.-]+(.*?))?\s*\(((?:feriado|ponto facultativo|facultativo)[^)]*)\)/iu';
+        $dia = '(\d{1,2})[º°o]?';
+        $mes = implode('|', array_keys(self::$mesesMap));
+        $comemorado = "a\s+ser\s+comemorad[oa]\s+(?:em|(?:no\s+)?dia)\s+$dia(?:\s+de\s+($mes))?";
+        // Data seguida de ano é data de lei ou de portaria, não de feriado.
+        $data = "$dia\s+de\s+($mes)\b(?!\s+de\s+\d{4})";
+        // Cada data abre um item novo (menos a da transferência); senão, uma data citada antes da lista engole o primeiro feriado.
+        $texto = preg_replace("/(?<!\d|comemorad[oa] em |comemorad[oa] dia |comemorad[oa] no dia )(?=$data)/iu", ';', $texto);
+        $pattern = "/(?<!\d)$data([^;]*?)\(((?:feriado|ponto facultativo|facultativo)[^)]*)\)(\s*,?\s*$comemorado)?/iu";
 
         if (!preg_match_all($pattern, $texto, $matches, PREG_SET_ORDER)) {
             $resultado['erros'][] = __('Nenhum feriado ou ponto facultativo encontrado. Verifique se o texto colado contém o formato padrão da portaria.', 'brasilferiados');
             return $resultado;
         }
 
+        $feriados = [];
+        $remover = [];
         foreach ($matches as $m) {
-            $dia = str_pad($m[1], 2, '0', STR_PAD_LEFT);
-            $mesStr = mb_strtolower($m[2]);
-            $mes = self::$mesesMap[$mesStr] ?? '01';
-            
-            $nome = trim($m[3] ?? '');
-            $nome = ltrim($nome, '- ');
-            if (empty($nome)) {
-                $nome = __('Ponto Facultativo', 'brasilferiados');
-            }
-            
-            $tipo = mb_strtolower(trim($m[4]));
-            $is_perpetual = (strpos($tipo, 'feriado nacional') !== false) ? 1 : 0;
-
-            $resultado['feriados'][] = [
-                'date' => "$year-$mes-$dia",
-                'name' => strip_tags($nome),
-                'is_perpetual' => $is_perpetual
+            $dataFeriado = $this->montarData($year, $m[2], $m[1]);
+            $nome = trim(preg_replace("/$comemorado.*/isu", '', $m[3]), " \t\r\n,.-");
+            $feriado = [
+                'date' => $dataFeriado,
+                'name' => strip_tags($nome) ?: __('Ponto Facultativo', 'brasilferiados'),
+                // Paixão de Cristo é feriado nacional, mas a data muda todo ano.
+                'is_perpetual' => stripos($m[4], 'feriado nacional') !== false && mb_stripos($nome, 'Paixão de Cristo') === false ? 1 : 0,
             ];
+
+            // "a ser comemorado no dia DD de MÊS" pode vir antes ou depois do "(ponto facultativo)"; o mês pode ser omitido.
+            $novaData = $dataFeriado;
+            if (preg_match("/$comemorado/iu", $m[3] . ($m[5] ?? ''), $c)) {
+                $novaData = $this->montarData($year, $c[2] ?? $m[2], $c[1]);
+            }
+            if ($novaData === $dataFeriado) {
+                $feriados[$dataFeriado] = $feriado;
+                continue;
+            }
+
+            // Uma portaria de alteração pode mudar de novo uma data que a original já havia transferido.
+            $dataAnterior = $remover[$dataFeriado]['replaced_by'] ?? $novaData;
+            foreach (array_unique([$dataFeriado, $dataAnterior]) as $antiga) {
+                if ($antiga !== $novaData) {
+                    unset($feriados[$antiga]);
+                    $remover[$antiga] = ['date' => $antiga, 'name' => $feriado['name'], 'replaced_by' => $novaData];
+                }
+            }
+            $feriados[$novaData] ??= ['date' => $novaData] + $feriado;
         }
 
-        // Detectar portarias de alteração: "a ser comemorado no dia DD de MÊS"
-        $this->processarAlteracoes($texto, $year, $resultado);
+        ksort($feriados);
+        $resultado['feriados'] = array_values($feriados);
+        $resultado['remover'] = array_values($remover);
 
         return $resultado;
     }
 
-    /**
-     * Detecta portarias de alteração coladas junto com a original.
-     * Padrão: "DD de MÊS, Nome, a ser comemorado no dia DD de MÊS (tipo)"
-     * A data original entra na lista de remoção e a nova data na lista de feriados
-     * (se já não estiver lá).
-     */
-    private function processarAlteracoes(string $texto, int $year, array &$resultado): void {
-        $patternAlteracao = '/(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*,\s*([^()]+?),\s*a\s+ser\s+comemorad[oa]\s+no\s+dia\s+(\d{1,2})(?:º)?\s+de\s+(janeiro|fevereiro|março|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*\(((?:feriado|ponto facultativo|facultativo)[^)]*)\)/iu';
+    /** Ano do calendário: "no ano de 2027" na portaria, "pontos facultativos em 2027" na notícia sobre ela. */
+    public static function detectarAno(string $texto): ?int {
+        return preg_match('/(?:no\s+ano\s+de|facultativos?\s+em)\s*(\d{4})/i', $texto, $m) ? (int)$m[1] : null;
+    }
 
-        if (!preg_match_all($patternAlteracao, $texto, $matches, PREG_SET_ORDER)) {
-            return;
-        }
-
-        foreach ($matches as $m) {
-            $diaOriginal = str_pad($m[1], 2, '0', STR_PAD_LEFT);
-            $mesOriginal = self::$mesesMap[mb_strtolower($m[2])] ?? '01';
-            $nome = trim($m[3]);
-            $nome = ltrim($nome, '- ');
-
-            $diaNovo = str_pad($m[4], 2, '0', STR_PAD_LEFT);
-            $mesNovo = self::$mesesMap[mb_strtolower($m[5])] ?? '01';
-
-            $tipo = mb_strtolower(trim($m[6]));
-            $is_perpetual = (strpos($tipo, 'feriado nacional') !== false) ? 1 : 0;
-
-            $dataOriginal = "$year-$mesOriginal-$diaOriginal";
-            $dataNova = "$year-$mesNovo-$diaNovo";
-
-            if ($dataOriginal !== $dataNova) {
-                // Marcar data original para remoção (se já existir no sistema)
-                $resultado['remover'][] = [
-                    'date' => $dataOriginal,
-                    'name' => strip_tags($nome),
-                    'replaced_by' => $dataNova,
-                ];
-
-                // Remover da lista de feriados caso a data original esteja lá
-                foreach ($resultado['feriados'] as $idx => $f) {
-                    if ($f['date'] === $dataOriginal) {
-                        unset($resultado['feriados'][$idx]);
-                    }
-                }
-                $resultado['feriados'] = array_values($resultado['feriados']);
-
-                // Adicionar a nova data se ainda não estiver na lista
-                $jaExiste = false;
-                foreach ($resultado['feriados'] as $f) {
-                    if ($f['date'] === $dataNova) {
-                        $jaExiste = true;
-                        break;
-                    }
-                }
-
-                if (!$jaExiste) {
-                    $resultado['feriados'][] = [
-                        'date' => $dataNova,
-                        'name' => strip_tags($nome),
-                        'is_perpetual' => $is_perpetual,
-                    ];
-                }
-            }
-        }
-
-        // Reordenar feriados por data
-        usort($resultado['feriados'], function($a, $b) {
-            return strcmp($a['date'], $b['date']);
-        });
+    private function montarData(int $year, string $mes, string $dia): string {
+        return sprintf('%04d-%s-%02d', $year, self::$mesesMap[mb_strtolower($mes)], $dia);
     }
 
     public function getName(): string {
