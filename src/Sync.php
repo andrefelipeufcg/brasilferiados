@@ -145,8 +145,8 @@ class Sync extends CommonDBTM {
 
         if (isset($_REQUEST['load_national'])) {
             $loadedYear = (int)($_REQUEST['load_year'] ?? $anoAtual);
-            if ($apiProvider === 'importador_gov_federal' && preg_match('/no ano de\s*(\d{4})/i', $govFederalText, $matches)) {
-                $loadedYear = (int)$matches[1];
+            if ($apiProvider === 'importador_gov_federal') {
+                $loadedYear = GovFederalImporter::detectarAno($govFederalText) ?? $loadedYear;
             }
             $apiResult = self::fetchFromProvider($loadedYear, $item->fields);
             $apiHolidays = $apiResult['feriados'] ?? [];
@@ -316,7 +316,7 @@ class Sync extends CommonDBTM {
             if (isset($f['is_perpetual'])) {
                 $isPerpetual = (int)$f['is_perpetual'];
             } else {
-                $feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Páscoa', 'Corpus Christi'];
+                $feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Paixão de Cristo', 'Páscoa', 'Corpus Christi'];
                 foreach ($feriadosMoveis as $movel) {
                     if (stripos($nome, $movel) !== false) {
                         $isPerpetual = 0;

@@ -52,7 +52,7 @@
                     
                     {% set isPerpetual = f.is_perpetual ?? null %}
                     {% if isPerpetual is null %}
-                        {% set feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Páscoa', 'Corpus Christi'] %}
+                        {% set feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Paixão de Cristo', 'Páscoa', 'Corpus Christi'] %}
                         {% set isPerpetual = true %}
                         {% for movel in feriadosMoveis %}
                             {% if movel|lower in f.name|lower %}
@@ -171,7 +171,7 @@
             {% for idx, f in apiHolidays %}
                 {% set isP = f.is_perpetual ?? 1 %}
                 {% if f.is_perpetual is null %}
-                    {% set feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Páscoa', 'Corpus Christi'] %}
+                    {% set feriadosMoveis = ['Carnaval', 'Sexta-feira Santa', 'Paixão de Cristo', 'Páscoa', 'Corpus Christi'] %}
                     {% for movel in feriadosMoveis %}
                         {% if movel|lower in f.name|lower %}
                             {% set isP = 0 %}
